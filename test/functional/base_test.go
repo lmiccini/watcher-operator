@@ -26,6 +26,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	rabbitmqv1 "github.com/openstack-k8s-operators/infra-operator/apis/rabbitmq/v1beta1"
 	condition "github.com/openstack-k8s-operators/lib-common/modules/common/condition"
 	watcherv1 "github.com/openstack-k8s-operators/watcher-operator/api/v1beta1"
 	corev1 "k8s.io/api/core/v1"
@@ -43,9 +44,9 @@ func CreateInternalTopLevelSecret() *corev1.Secret {
 	s := th.CreateSecret(
 		watcherTest.InternalTopLevelSecretName,
 		map[string][]byte{
-			"WatcherPassword":       []byte("service-password"),
-			"transport_url":         []byte("url"),
-			"quorumqueues":          []byte("false"),
+			"WatcherPassword": []byte("service-password"),
+			"transport_url":   []byte("url"),
+			rabbitmqv1.TransportURLSecretOslomessagingSnippetKey: rabbitmqv1.OslomessagingSnippet(rabbitmqv1.QueueTypeMirrored),
 			"database_username":     []byte("username"),
 			"database_password":     []byte("password"),
 			"database_hostname":     []byte("hostname"),
@@ -62,9 +63,9 @@ func CreateInternalTopLevelSecretNotification() *corev1.Secret {
 	s := th.CreateSecret(
 		watcherTest.InternalTopLevelSecretName,
 		map[string][]byte{
-			"WatcherPassword":       []byte("service-password"),
-			"transport_url":         []byte("url"),
-			"quorumqueues":          []byte("false"),
+			"WatcherPassword": []byte("service-password"),
+			"transport_url":   []byte("url"),
+			rabbitmqv1.TransportURLSecretOslomessagingSnippetKey: rabbitmqv1.OslomessagingSnippet(rabbitmqv1.QueueTypeMirrored),
 			"database_username":     []byte("username"),
 			"database_password":     []byte("password"),
 			"database_hostname":     []byte("hostname"),
@@ -81,9 +82,9 @@ func CreateInternalTopLevelSecretQuorum() *corev1.Secret {
 	s := th.CreateSecret(
 		watcherTest.InternalTopLevelSecretName,
 		map[string][]byte{
-			"WatcherPassword":       []byte("service-password"),
-			"transport_url":         []byte("url"),
-			"quorumqueues":          []byte("true"),
+			"WatcherPassword": []byte("service-password"),
+			"transport_url":   []byte("url"),
+			rabbitmqv1.TransportURLSecretOslomessagingSnippetKey: rabbitmqv1.OslomessagingSnippet(rabbitmqv1.QueueTypeQuorum),
 			"database_username":     []byte("username"),
 			"database_password":     []byte("password"),
 			"database_hostname":     []byte("hostname"),
@@ -92,7 +93,7 @@ func CreateInternalTopLevelSecretQuorum() *corev1.Secret {
 			"notification_url":      []byte(""),
 		},
 	)
-	logger.Info("InternalTopLevelSecret created with quorumqueues=true")
+	logger.Info("InternalTopLevelSecret created with the quorum queue snippet")
 	return s
 }
 
@@ -361,6 +362,7 @@ func CreateWatcherMessageBusSecret(namespace string, name string) *corev1.Secret
 		types.NamespacedName{Namespace: namespace, Name: name},
 		map[string][]byte{
 			"transport_url": fmt.Appendf(nil, "rabbit://%s/fake", name),
+			rabbitmqv1.TransportURLSecretOslomessagingSnippetKey: rabbitmqv1.OslomessagingSnippet(rabbitmqv1.QueueTypeMirrored),
 		},
 	)
 	logger.Info("Secret created", "name", name)

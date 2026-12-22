@@ -166,7 +166,7 @@ func (r *WatcherApplierReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		[]string{
 			*instance.Spec.PasswordSelectors.Service,
 			TransportURLSelector,
-			QuorumQueuesSelector,
+			OslomessagingSnippetSelector,
 			DatabaseAccount,
 			DatabaseUsername,
 			DatabaseHostname,
@@ -414,6 +414,16 @@ func (r *WatcherApplierReconciler) generateServiceConfigs(
 		"my.cnf":                            db.GetDatabaseClientConfig(tlsCfg), //(mschuppert) for now just get the default my.cnf
 	}
 
+	// The oslo_messaging.conf snippet carries the [oslo_messaging_rabbit]
+	// settings matching the RabbitMq cluster's queue type (quorum queues,
+	// stream fanout). Copying it into the config-data secret replaces the
+	// template-side rendering of those settings; a queue type change changes
+	// the snippet, the secret hash and therefore triggers a rollout. The
+	// key is always set so the deployment's SubPath mount resolves: with an
+	// infra-operator that does not render the snippet yet, the file is
+	// empty and the service runs with the oslo.messaging defaults.
+	customData[watcher.OslomessagingSnippetFileName] = string(secret.Data[OslomessagingSnippetSelector])
+
 	databaseUsername := string(secret.Data[DatabaseUsername])
 	databaseHostname := string(secret.Data[DatabaseHostname])
 	databasePassword := string(secret.Data[DatabasePassword])
@@ -434,7 +444,6 @@ func (r *WatcherApplierReconciler) generateServiceConfigs(
 		"ServicePassword":          string(secret.Data[*instance.Spec.PasswordSelectors.Service]),
 		"ServiceUser":              *instance.Spec.ServiceUser,
 		"TransportURL":             string(secret.Data[TransportURLSelector]),
-		"QuorumQueues":             string(secret.Data[QuorumQueuesSelector]) == "true",
 		"MemcachedServers":         memcachedInstance.GetMemcachedServerListString(),
 		"MemcachedServersWithInet": memcachedInstance.GetMemcachedServerListWithInetString(),
 		"MemcachedTLS":             memcachedInstance.GetMemcachedTLSSupport(),

@@ -8,11 +8,13 @@ import (
 
 	//revive:disable-next-line:dot-imports
 	memcachedv1 "github.com/openstack-k8s-operators/infra-operator/apis/memcached/v1beta1"
+	rabbitmqv1 "github.com/openstack-k8s-operators/infra-operator/apis/rabbitmq/v1beta1"
 	topologyv1 "github.com/openstack-k8s-operators/infra-operator/apis/topology/v1beta1"
 	condition "github.com/openstack-k8s-operators/lib-common/modules/common/condition"
 	. "github.com/openstack-k8s-operators/lib-common/modules/common/test/helpers"
 	mariadbv1 "github.com/openstack-k8s-operators/mariadb-operator/api/v1beta1"
 	watcherv1beta1 "github.com/openstack-k8s-operators/watcher-operator/api/v1beta1"
+	watcher "github.com/openstack-k8s-operators/watcher-operator/internal/watcher"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
@@ -229,15 +231,21 @@ period = 900`, `
 period = 900`, `
 [oslo_messaging_notifications]
 
-driver = noop`, `
-[oslo_messaging_rabbit]
-amqp_durable_queues=false
-amqp_auto_delete=false
-heartbeat_in_pthread=false`,
+driver = noop`,
 			}
 			for _, val := range expectedSections {
 				Expect(string(configData)).Should(ContainSubstring(val))
 			}
+
+			// The queue-type dependent rabbit settings live in the snippet
+			// copied from the top level secret.
+			infra.AssertOslomessagingSnippet(
+				watcherTest.WatcherDecisionEngineSecret,
+				watcher.OslomessagingSnippetFileName,
+				rabbitmqv1.QueueTypeMirrored,
+			)
+			Expect(string(configData)).Should(Not(ContainSubstring("[oslo_messaging_rabbit]")))
+
 			unexpectedNotificationSection := `
 [oslo_messaging_notifications]
 
@@ -277,7 +285,7 @@ transport_url =`
 				"--config-dir",
 				"/etc/watcher/watcher.conf.d",
 			}))
-			Expect(container.VolumeMounts).To(HaveLen(5))
+			Expect(container.VolumeMounts).To(HaveLen(6))
 			Expect(container.Image).To(Equal("test://watcher"))
 
 			probeCmd := []string{
@@ -752,15 +760,20 @@ period = 900`, `
 [oslo_messaging_notifications]
 
 driver = messagingv2
-transport_url = rabbit://rabbitmq-notification-secret/fake`, `
-[oslo_messaging_rabbit]
-amqp_durable_queues=false
-amqp_auto_delete=false
-heartbeat_in_pthread=false`,
+transport_url = rabbit://rabbitmq-notification-secret/fake`,
 			}
 			for _, val := range expectedSections {
 				Expect(string(configData)).Should(ContainSubstring(val))
 			}
+
+			// The queue-type dependent rabbit settings live in the snippet
+			// copied from the top level secret.
+			infra.AssertOslomessagingSnippet(
+				watcherTest.WatcherDecisionEngineSecret,
+				watcher.OslomessagingSnippetFileName,
+				rabbitmqv1.QueueTypeMirrored,
+			)
+			Expect(string(configData)).Should(Not(ContainSubstring("[oslo_messaging_rabbit]")))
 		})
 	})
 
@@ -951,16 +964,16 @@ heartbeat_in_pthread=false`,
 			configData := createdSecret.Data["00-default.conf"]
 			Expect(configData).ShouldNot(BeNil())
 
-			// Only check quorum queue specific configuration
-			expectedSections := []string{`
-[oslo_messaging_rabbit]
-rabbit_quorum_queue=true
-rabbit_transient_quorum_queue=true
-amqp_durable_queues=true`,
-			}
-			for _, val := range expectedSections {
-				Expect(string(configData)).Should(ContainSubstring(val))
-			}
+			// The queue-type dependent rabbit settings live in the snippet
+			// copied from the top level secret.
+			infra.AssertOslomessagingSnippet(
+				watcherTest.WatcherDecisionEngineSecret,
+				watcher.OslomessagingSnippetFileName,
+				rabbitmqv1.QueueTypeQuorum,
+			)
+
+			// The rendered default config has no rabbit settings left
+			Expect(string(configData)).Should(Not(ContainSubstring("[oslo_messaging_rabbit]")))
 		})
 	})
 
@@ -1044,20 +1057,16 @@ amqp_durable_queues=true`,
 			configData := createdSecret.Data["00-default.conf"]
 			Expect(configData).ShouldNot(BeNil())
 
-			expectedSections := []string{`
-[oslo_messaging_rabbit]
-amqp_durable_queues=false
-amqp_auto_delete=false
-heartbeat_in_pthread=false`,
-			}
-			for _, val := range expectedSections {
-				Expect(string(configData)).Should(ContainSubstring(val))
-			}
+			// The snippet copied from the top level secret carries the
+			// classic queue settings.
+			infra.AssertOslomessagingSnippet(
+				watcherTest.WatcherDecisionEngineSecret,
+				watcher.OslomessagingSnippetFileName,
+				rabbitmqv1.QueueTypeMirrored,
+			)
 
-			// Ensure quorum queue settings are NOT present
-			Expect(string(configData)).Should(Not(ContainSubstring("rabbit_quorum_queue=true")))
-			Expect(string(configData)).Should(Not(ContainSubstring("rabbit_transient_quorum_queue=true")))
-			Expect(string(configData)).Should(Not(ContainSubstring("amqp_durable_queues=true")))
+			// The rendered default config has no rabbit settings left
+			Expect(string(configData)).Should(Not(ContainSubstring("[oslo_messaging_rabbit]")))
 		})
 	})
 
@@ -1115,37 +1124,27 @@ heartbeat_in_pthread=false`,
 		})
 
 		It("should reconfigure when quorum queues are disabled", func() {
-			// First verify quorum queues are enabled initially
-			Eventually(func(g Gomega) {
-				createdSecret := th.GetSecret(watcherTest.WatcherDecisionEngineSecret)
-				g.Expect(createdSecret).ShouldNot(BeNil())
-				configData := string(createdSecret.Data["00-default.conf"])
-				g.Expect(configData).Should(ContainSubstring("rabbit_quorum_queue=true"))
-				g.Expect(configData).Should(ContainSubstring("rabbit_transient_quorum_queue=true"))
-				g.Expect(configData).Should(ContainSubstring("amqp_durable_queues=true"))
-			}, timeout, interval).Should(Succeed())
+			// First verify the quorum snippet is rendered initially
+			infra.AssertOslomessagingSnippet(
+				watcherTest.WatcherDecisionEngineSecret,
+				watcher.OslomessagingSnippetFileName,
+				rabbitmqv1.QueueTypeQuorum,
+			)
 
-			// Update the secret to disable quorum queues
-			Eventually(func(g Gomega) {
-				secret := &corev1.Secret{}
-				g.Expect(k8sClient.Get(ctx, watcherTest.InternalTopLevelSecretName, secret)).Should(Succeed())
-				secret.Data["quorumqueues"] = []byte("false")
-				g.Expect(k8sClient.Update(ctx, secret)).Should(Succeed())
-			}, timeout, interval).Should(Succeed())
+			// Switch the top level secret to classic queues the way the
+			// Watcher parent controller propagates a queue type change on
+			// the RabbitMq cluster.
+			infra.UpdateTransportURLSecretQueueType(
+				watcherTest.InternalTopLevelSecretName,
+				rabbitmqv1.QueueTypeMirrored,
+			)
 
-			// Verify configuration is updated to default settings
-			Eventually(func(g Gomega) {
-				createdSecret := th.GetSecret(watcherTest.WatcherDecisionEngineSecret)
-				g.Expect(createdSecret).ShouldNot(BeNil())
-				configData := string(createdSecret.Data["00-default.conf"])
-				g.Expect(configData).Should(ContainSubstring("amqp_durable_queues=false"))
-				g.Expect(configData).Should(ContainSubstring("amqp_auto_delete=false"))
-				g.Expect(configData).Should(ContainSubstring("heartbeat_in_pthread=false"))
-				// Ensure quorum queue settings are removed
-				g.Expect(configData).Should(Not(ContainSubstring("rabbit_quorum_queue=true")))
-				g.Expect(configData).Should(Not(ContainSubstring("rabbit_transient_quorum_queue=true")))
-				g.Expect(configData).Should(Not(ContainSubstring("amqp_durable_queues=true")))
-			}, timeout, interval).Should(Succeed())
+			// Verify the snippet follows the new queue type
+			infra.AssertOslomessagingSnippet(
+				watcherTest.WatcherDecisionEngineSecret,
+				watcher.OslomessagingSnippetFileName,
+				rabbitmqv1.QueueTypeMirrored,
+			)
 		})
 	})
 	When("WatcherDecisionEngine is reconfigured", func() {

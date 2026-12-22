@@ -16,9 +16,9 @@ import (
 func DbSyncJob(instance *watcherv1beta1.Watcher, labels map[string]string, annotations map[string]string) *batchv1.Job {
 	// Unlike the individual Watcher services, the DbSyncJob doesn't need a
 	// secret that contains all of the config snippets required by every
-	// service, The two snippet files that it does need (DefaultsConfigFileName
-	// and CustomConfigFileName) can be extracted from the top-level watcher
-	// config-data secret.
+	// service, The files that it does need (DefaultsConfigFileName,
+	// OslomessagingSnippetFileName and my.cnf) can be extracted from the
+	// top-level watcher config-data secret.
 	dbSyncVolume := []corev1.Volume{
 		{
 			Name: "db-sync-config-data",
@@ -30,6 +30,10 @@ func DbSyncJob(instance *watcherv1beta1.Watcher, labels map[string]string, annot
 						{
 							Key:  DefaultsConfigFileName,
 							Path: DefaultsConfigFileName,
+						},
+						{
+							Key:  OslomessagingSnippetFileName,
+							Path: OslomessagingSnippetFileName,
 						},
 						{
 							Key:  "my.cnf",

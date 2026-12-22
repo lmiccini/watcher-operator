@@ -24,9 +24,10 @@ func DBPurgeCronJob(
 
 	// Unlike the individual Watcher services, the DbPurgeCronJob doesn't need a
 	// secret that contains all of the config snippets required by every
-	// service, The two snippet files that it does need (DefaultsConfigFileName
-	// and CustomConfigFileName) can be extracted from the top-level watcher
-	// config-data secret.
+	// service, The files that it does need (DefaultsConfigFileName,
+	// OslomessagingSnippetFileName and my.cnf) can be extracted from the
+	// top-level watcher config-data secret, which the whole-dir mount below
+	// exposes at /etc/watcher/watcher.conf.d.
 
 	dbPurgeVolume := []corev1.Volume{
 		{

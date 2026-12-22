@@ -80,8 +80,10 @@ const (
 	TransportURLSelector = "transport_url"
 	// NotificationURLSelector is the name of key in the secret created by the notification TransportURL
 	NotificationURLSelector = "notification_url"
-	// QuorumQueuesSelector is the name of key in the secret created by TransportURL for quorum queues enablement
-	QuorumQueuesSelector = "quorumqueues"
+	// OslomessagingSnippetSelector is the name of the key in the secret
+	// created by TransportURL holding the oslo_messaging.conf snippet with
+	// the [oslo_messaging_rabbit] settings matching the cluster's queue type
+	OslomessagingSnippetSelector = "oslo_messaging.conf"
 	// DatabaseAccount is the name of key in the secret for the name of the Database Acount object
 	DatabaseAccount = "database_account"
 	// DatabaseUsername is the name of key in the secret for the user name used to login to the database

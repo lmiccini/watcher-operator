@@ -19,6 +19,7 @@ import (
 	. "github.com/openstack-k8s-operators/lib-common/modules/common/test/helpers"
 	mariadbv1 "github.com/openstack-k8s-operators/mariadb-operator/api/v1beta1"
 	watcherv1beta1 "github.com/openstack-k8s-operators/watcher-operator/api/v1beta1"
+	controller "github.com/openstack-k8s-operators/watcher-operator/internal/controller"
 	"github.com/openstack-k8s-operators/watcher-operator/internal/watcher"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -1790,9 +1791,24 @@ var _ = Describe("Watcher controller", func() {
 			Expect(createdSecret.Data["01-global-custom.conf"]).To(Equal([]byte("")))
 			Expect(createdSecret.Data["notification_url"]).To(Equal([]byte("rabbit://rabbitmq-notification-secret/fake")))
 
+			// The oslo_messaging.conf snippet is passed through from the
+			// transport secret into the sublevel secret and from there into
+			// the service config-data secrets.
+			infra.AssertOslomessagingSnippet(
+				watcherTest.Watcher,
+				controller.OslomessagingSnippetSelector,
+				rabbitmqv1.QueueTypeMirrored,
+			)
+
 			createdSecretConfig := th.GetSecret(watcherTest.WatcherDecisionEngineSecret)
 			Expect(createdSecretConfig).ShouldNot(BeNil())
 			Expect(createdSecretConfig.Data["00-default.conf"]).ShouldNot(BeNil())
+
+			infra.AssertOslomessagingSnippet(
+				watcherTest.WatcherDecisionEngineSecret,
+				watcher.OslomessagingSnippetFileName,
+				rabbitmqv1.QueueTypeMirrored,
+			)
 
 		})
 

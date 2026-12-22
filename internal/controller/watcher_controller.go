@@ -1018,6 +1018,15 @@ func (r *WatcherReconciler) generateServiceConfigDBJobs(
 		watcher.GlobalCustomConfigFileName: instance.Spec.CustomServiceConfig,
 		"my.cnf":                           db.GetDatabaseClientConfig(tlsCfg), //(mschuppert) for now just get the default my.cnf
 	}
+	// The oslo_messaging.conf snippet carries the [oslo_messaging_rabbit]
+	// settings matching the RabbitMq cluster's queue type (quorum queues,
+	// stream fanout). Copying it into the config-data secret replaces the
+	// template-side rendering of those settings; a queue type change changes
+	// the snippet and the secret hash. The key is always set so the
+	// db-sync/db-purge mounts resolving keys from this secret see the file:
+	// with an infra-operator that does not render the snippet yet, the file
+	// is empty and the service runs with the oslo.messaging defaults.
+	customData[watcher.OslomessagingSnippetFileName] = string(transporturlSecret.Data[OslomessagingSnippetSelector])
 
 	labels := labels.GetLabels(instance, labels.GetGroupLabel(watcher.ServiceName), map[string]string{})
 	databaseAccount := db.GetAccount()
@@ -1113,7 +1122,7 @@ func (r *WatcherReconciler) createSubLevelSecret(
 	data := map[string]string{
 		*instance.Spec.PasswordSelectors.Service: string(inputSecret.Data[*instance.Spec.PasswordSelectors.Service]),
 		TransportURLSelector:                     string(transportURLSecret.Data[TransportURLSelector]),
-		QuorumQueuesSelector:                     string(transportURLSecret.Data[QuorumQueuesSelector]),
+		OslomessagingSnippetSelector:             string(transportURLSecret.Data[OslomessagingSnippetSelector]),
 		DatabaseAccount:                          databaseAccount.Name,
 		DatabaseUsername:                         databaseAccount.Spec.UserName,
 		DatabasePassword:                         string(databaseSecret.Data[mariadbv1.DatabasePasswordSelector]),

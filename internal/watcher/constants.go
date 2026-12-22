@@ -21,6 +21,14 @@ const (
 	// DefaultsConfigFileName - File name with default configuration
 	DefaultsConfigFileName = "00-default.conf"
 
+	// OslomessagingSnippetFileName is the file name of the oslo_messaging.conf
+	// snippet taken from the TransportURL secret. It carries the
+	// [oslo_messaging_rabbit] settings matching the RabbitMq cluster's queue
+	// type. It sorts after 00-default.conf and before 01-global-custom.conf
+	// and 02-service-custom.conf, so user-provided configuration overrides
+	// the snippet's values.
+	OslomessagingSnippetFileName = "00-oslo-messaging.conf"
+
 	// GlobalCustomConfigFileName - File name with custom configuration defined in Watcher
 	GlobalCustomConfigFileName = "01-global-custom.conf"
 

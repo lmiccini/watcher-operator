@@ -51,6 +51,12 @@ func GetVolumeMounts(secretNames []string) []corev1.VolumeMount {
 		},
 		{
 			Name:      "config-data",
+			MountPath: "/etc/watcher/watcher.conf.d/" + OslomessagingSnippetFileName,
+			SubPath:   OslomessagingSnippetFileName,
+			ReadOnly:  true,
+		},
+		{
+			Name:      "config-data",
 			MountPath: "/etc/watcher/watcher.conf.d/01-global-custom.conf",
 			SubPath:   GlobalCustomConfigFileName,
 			ReadOnly:  true,
